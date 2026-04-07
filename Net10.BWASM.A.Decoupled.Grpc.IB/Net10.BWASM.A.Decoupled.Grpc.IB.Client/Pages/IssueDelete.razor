@@ -1,0 +1,101 @@
+@page "/issues/{Id:int}/delete"
+@rendermode InteractiveAuto
+@inject IssueBoardService.IssueBoardServiceClient IssueBoardClient
+@inject NavigationManager Navigation
+
+<PageTitle>課題削除確認</PageTitle>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+    <a href="/issues/@Id" class="btn btn-secondary mt-2">戻る</a>
+}
+else if (issue == null)
+{
+    <p><em>読み込み中...</em></p>
+}
+else
+{
+    <h1>課題削除確認</h1>
+
+    <div class="alert alert-warning">
+        <strong>この課題を削除してもよろしいですか？</strong>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-3">記入者氏名</dt>
+                <dd class="col-sm-9">@issue.AuthorName</dd>
+
+                <dt class="col-sm-3">登録日時</dt>
+                <dd class="col-sm-9">@IssueHelpers.FormatDateTime(issue.CreatedAt, "yyyy/MM/dd HH:mm:ss")</dd>
+
+                <dt class="col-sm-3">カテゴリ</dt>
+                <dd class="col-sm-9">@issue.Category</dd>
+
+                <dt class="col-sm-3">課題タイトル</dt>
+                <dd class="col-sm-9">@issue.Title</dd>
+
+                <dt class="col-sm-3">課題の文面</dt>
+                <dd class="col-sm-9" style="white-space:pre-wrap">@issue.Description</dd>
+
+                <dt class="col-sm-3">現在の状況</dt>
+                <dd class="col-sm-9">@IssueHelpers.GetStatusName(issue.Status)</dd>
+
+                <dt class="col-sm-3">解決の文面</dt>
+                <dd class="col-sm-9" style="white-space:pre-wrap">@issue.Resolution</dd>
+
+                <dt class="col-sm-3">解決担当者名</dt>
+                <dd class="col-sm-9">@issue.ResolverName</dd>
+
+                <dt class="col-sm-3">最終結果日時</dt>
+                <dd class="col-sm-9">@IssueHelpers.FormatDateTime(issue.ResolvedAt, "yyyy/MM/dd HH:mm:ss")</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button class="btn btn-danger" @onclick="HandleDelete" disabled="@isDeleting">
+            @if (isDeleting) { <span>削除中...</span> } else { <span>削除</span> }
+        </button>
+        <a href="/issues/@Id" class="btn btn-secondary">戻る</a>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private IssueDetailDto? issue;
+    private bool isDeleting;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var response = await IssueBoardClient.GetIssueAsync(new GetIssueRequest { Id = Id });
+            issue = response.Issue;
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"課題の読み込みに失敗しました: {ex.Message}";
+        }
+    }
+
+    private async Task HandleDelete()
+    {
+        isDeleting = true;
+        errorMessage = null;
+        try
+        {
+            await IssueBoardClient.DeleteIssueAsync(new DeleteIssueRequest { Id = Id });
+            Navigation.NavigateTo("/issues");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"削除に失敗しました: {ex.Message}";
+            isDeleting = false;
+        }
+    }
+}

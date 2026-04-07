@@ -1,0 +1,172 @@
+@page "/issues/{Id:int}/edit"
+@rendermode InteractiveAuto
+@inject IssueBoardService.IssueBoardServiceClient IssueBoardClient
+@inject NavigationManager Navigation
+
+<PageTitle>課題内容編集</PageTitle>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+@if (form == null && errorMessage == null)
+{
+    <p><em>読み込み中...</em></p>
+}
+else if (form != null)
+{
+    <h1>課題内容編集</h1>
+
+    <EditForm Model="form" OnValidSubmit="HandleSubmit">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label">記入者氏名</label>
+            <input class="form-control" type="text" value="@form.AuthorName" disabled />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">登録日時</label>
+            <input class="form-control" type="text" value="@IssueHelpers.FormatDateTime(form.CreatedAt, "yyyy/MM/dd HH:mm:ss")" disabled />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">カテゴリ</label>
+            <InputText class="form-control" @bind-Value="form.Category" />
+            <ValidationMessage For="() => form.Category" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">課題タイトル <span class="text-danger">*</span></label>
+            <InputText class="form-control" @bind-Value="form.Title" />
+            <ValidationMessage For="() => form.Title" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">課題の文面 <span class="text-danger">*</span></label>
+            <InputTextArea class="form-control" rows="6" @bind-Value="form.Description" />
+            <ValidationMessage For="() => form.Description" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">現在の状況</label>
+            <InputSelect class="form-select" @bind-Value="form.Status">
+                @foreach (var (value, name) in IssueHelpers.StatusOptions)
+                {
+                    <option value="@value">@name</option>
+                }
+            </InputSelect>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">解決の文面</label>
+            <InputTextArea class="form-control" rows="4" @bind-Value="form.Resolution" />
+            <ValidationMessage For="() => form.Resolution" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">解決担当者名</label>
+            <InputText class="form-control" @bind-Value="form.ResolverName" />
+            <ValidationMessage For="() => form.ResolverName" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">最終結果日時</label>
+            <input class="form-control" type="text" value="（更新時に自動設定）" disabled />
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary" disabled="@isSubmitting">
+                @if (isSubmitting) { <span>更新中...</span> } else { <span>更新</span> }
+            </button>
+            <a href="/issues/@Id" class="btn btn-secondary">戻る</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private IssueEditModel? form;
+    private bool isSubmitting;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var response = await IssueBoardClient.GetIssueAsync(new GetIssueRequest { Id = Id });
+            var issue = response.Issue;
+            form = new IssueEditModel
+            {
+                AuthorName = issue.AuthorName,
+                CreatedAt = issue.CreatedAt,
+                Category = issue.Category,
+                Title = issue.Title,
+                Description = issue.Description,
+                Status = issue.Status,
+                Resolution = issue.Resolution,
+                ResolverName = issue.ResolverName,
+            };
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"課題の読み込みに失敗しました: {ex.Message}";
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (form == null) return;
+        isSubmitting = true;
+        errorMessage = null;
+        try
+        {
+            await IssueBoardClient.UpdateIssueAsync(new UpdateIssueRequest
+            {
+                Id = Id,
+                Category = form.Category ?? string.Empty,
+                Title = form.Title,
+                Description = form.Description,
+                Status = form.Status,
+                Resolution = form.Resolution ?? string.Empty,
+                ResolverName = form.ResolverName ?? string.Empty,
+            });
+            Navigation.NavigateTo($"/issues/{Id}");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"更新に失敗しました: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private class IssueEditModel
+    {
+        public string AuthorName { get; set; } = string.Empty;
+        public string CreatedAt { get; set; } = string.Empty;
+
+        [MaxLength(30, ErrorMessage = "カテゴリ名は30文字以内で入力してください")]
+        public string Category { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "課題タイトルは必須です")]
+        [MaxLength(100, ErrorMessage = "課題タイトルは100文字以内で入力してください")]
+        public string Title { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "課題の文面は必須です")]
+        [MaxLength(2000, ErrorMessage = "課題の文面は2000文字以内で入力してください")]
+        public string Description { get; set; } = string.Empty;
+
+        public int Status { get; set; }
+
+        [MaxLength(2000, ErrorMessage = "解決の文面は2000文字以内で入力してください")]
+        public string Resolution { get; set; } = string.Empty;
+
+        [MaxLength(50, ErrorMessage = "解決担当者名は50文字以内で入力してください")]
+        public string ResolverName { get; set; } = string.Empty;
+    }
+}

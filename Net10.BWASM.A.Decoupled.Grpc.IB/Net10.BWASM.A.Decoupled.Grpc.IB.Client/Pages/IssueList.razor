@@ -1,0 +1,79 @@
+@page "/issues"
+@rendermode InteractiveAuto
+@inject IssueBoardService.IssueBoardServiceClient IssueBoardClient
+@inject NavigationManager Navigation
+
+<PageTitle>課題一覧</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>課題一覧</h1>
+    <button class="btn btn-primary" @onclick="NavigateToCreate">課題登録</button>
+</div>
+
+@if (errorMessage != null)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (issues == null)
+{
+    <p><em>読み込み中...</em></p>
+}
+else if (issues.Count == 0)
+{
+    <p>課題はまだ登録されていません。</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-hover">
+            <thead class="table-dark">
+                <tr>
+                    <th>記入者氏名</th>
+                    <th>登録日時</th>
+                    <th>カテゴリ</th>
+                    <th>課題タイトル</th>
+                    <th>状況</th>
+                    <th>解決担当者</th>
+                    <th>最終結果日時</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var issue in issues)
+                {
+                    <tr @onclick="() => NavigateToDetail(issue.Id)" style="cursor:pointer">
+                        <td>@issue.AuthorName</td>
+                        <td>@IssueHelpers.FormatDateTime(issue.CreatedAt)</td>
+                        <td>@issue.Category</td>
+                        <td>
+                            <a href="/issues/@issue.Id" @onclick:stopPropagation>@issue.Title</a>
+                        </td>
+                        <td>@IssueHelpers.GetStatusName(issue.Status)</td>
+                        <td>@issue.ResolverName</td>
+                        <td>@IssueHelpers.FormatDateTime(issue.ResolvedAt)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<IssueSummaryDto>? issues;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var response = await IssueBoardClient.GetIssuesAsync(new GetIssuesRequest());
+            issues = [.. response.Issues];
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"データの読み込みに失敗しました: {ex.Message}";
+        }
+    }
+
+    private void NavigateToCreate() => Navigation.NavigateTo("/issues/create");
+    private void NavigateToDetail(int id) => Navigation.NavigateTo($"/issues/{id}");
+}
